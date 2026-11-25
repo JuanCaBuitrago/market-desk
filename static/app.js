@@ -13,6 +13,8 @@ const COLORS = { daily: '#e8c547', asia: '#b07cff', london: '#39b6ff', pre: '#ff
 const S = {
   symbol: store.get('symbol', 'BTC/USDT'), tf: store.get('tf', '1h'), layout: store.get('layout', 'split-h'),
   ov: store.get('ov', {}), overview: null, chartData: null, priceLines: [], timers: [],
+  sigf: store.get('sigf', { min: 2, conf: false, kinds: { vela: true, estructura: true, momentum: true, divergencia: true } }),
+  seen: new Set(), seenInit: new Set(),
 };
 
 /* ---------- utils ---------- */
@@ -52,6 +54,7 @@ const chart = LW.createChart($('#chart'), {
 const candle = chart.addSeries(LW.CandlestickSeries, {
   upColor: '#22c48a', downColor: '#f0506e', borderVisible: false, wickUpColor: '#22c48a', wickDownColor: '#f0506e' });
 const volume = chart.addSeries(LW.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
+const markersApi = LW.createSeriesMarkers(candle, []);
 volume.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 const line = (color, w = 1, pane = 0, extra = {}) => chart.addSeries(LW.LineSeries,
   { color, lineWidth: w, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra }, pane);
@@ -107,6 +110,9 @@ async function loadChart(fit = false) {
     vwap.setData(d.series.vwap || []);
     rsi.setData(d.series.rsi);
     if (macdS) fillMacd();
+    S.signals = d.signals || [];
+    checkAlerts(sym, tf);
+    renderSignals();
     applyVisibility();
     setPaneHeights();
     if (fit) {
@@ -126,8 +132,9 @@ function applyVisibility() {
   vwap.applyOptions({ visible: !!on('vwap') && ['15m', '1h', '4h'].includes(S.tf) });
   toggleMacd(!!on('macd'));
   drawLevels();
+  drawMarkers();
 }
-const defaultOv = { daily: true, sessions: true, weekly: false, vp: false, sr: false, ema: true, vwap: true, macd: false, pos: true };
+const defaultOv = { signals: true, daily: true, sessions: true, weekly: false, vp: false, sr: false, ema: true, vwap: true, macd: false, pos: true };
 const ovOn = k => S.ov[k] ?? defaultOv[k];
 
 function drawLevels() {
@@ -165,6 +172,110 @@ function drawLevels() {
     add(p.stop, COLORS.stop, 'Stop', LW.LineStyle.Solid, 1);
     add(p.target, COLORS.target, 'Objetivo', LW.LineStyle.Solid, 1);
   }
+}
+
+
+/* ---------- señales / patrones ---------- */
+const SHORT = { 'Martillo': 'Martillo', 'Hombre colgado': 'H. colgado', 'Estrella fugaz': 'E. fugaz', 'Martillo invertido': 'M. invertido',
+  'Doji libélula': 'Doji', 'Doji lápida': 'Doji', 'Doji': 'Doji', 'Marubozu': 'Marubozu', 'Envolvente alcista': 'Envolvente',
+  'Envolvente bajista': 'Envolvente', 'Harami alcista': 'Harami', 'Harami bajista': 'Harami', 'Línea penetrante': 'Penetrante',
+  'Nube oscura': 'Nube oscura', 'Suelo en pinzas': 'Pinzas', 'Techo en pinzas': 'Pinzas', 'Estrella de la mañana': 'E. mañana',
+  'Estrella del atardecer': 'E. atardecer', 'Tres soldados blancos': '3 soldados', 'Tres cuervos negros': '3 cuervos',
+  'Trampa de toro': 'TRAMPA', 'Trampa de oso': 'TRAMPA', 'Rompimiento alcista': 'Ruptura', 'Rompimiento bajista': 'Ruptura',
+  'Cambio de estructura alcista': 'CHoCH', 'Cambio de estructura bajista': 'CHoCH', 'Divergencia bajista RSI': 'Div. RSI',
+  'Divergencia alcista RSI': 'Div. RSI', 'Impulso alcista (bull run)': 'BULL RUN', 'Impulso bajista': 'Impulso ▼', 'RSI sobreextendido': 'RSI' };
+const KIND_LABEL = { vela: 'Vela', estructura: 'Estructura', momentum: 'Momentum', divergencia: 'Divergencia' };
+
+function filteredSignals() {
+  const f = S.sigf;
+  return (S.signals || []).filter(x => x.strength >= f.min && f.kinds[x.kind] !== false && (!f.conf || x.status === 'confirmada' || x.status === '—'));
+}
+
+function drawMarkers() {
+  if (!ovOn('signals')) { markersApi.setMarkers([]); return; }
+  const m = filteredSignals().map(x => {
+    const up = x.dir === 'alcista', dn = x.dir === 'bajista';
+    const trap = x.name.startsWith('Trampa');
+    return { time: x.time, position: up ? 'belowBar' : dn ? 'aboveBar' : 'inBar',
+      shape: up ? 'arrowUp' : dn ? 'arrowDown' : 'circle',
+      color: trap ? '#f5a524' : up ? '#22c48a' : dn ? '#f0506e' : '#9aa4b2',
+      size: x.strength >= 3 ? 1.4 : 1, text: (x.bars_ago <= 20 || x.strength >= 3 && x.bars_ago <= 80) ? (SHORT[x.name] || x.name) : '' };
+  }).sort((a, b) => a.time - b.time);
+  markersApi.setMarkers(m);
+}
+
+function stars(n) { return '●'.repeat(n) + '○'.repeat(3 - n); }
+function statusPill(st) {
+  if (!st || st === '—') return '';
+  return `<span class="st ${st === 'no confirmada' ? 'no' : st}">${esc(st)}</span>`;
+}
+
+function renderSignals() {
+  const list = filteredSignals().slice().reverse();
+  const recent = list.filter(x => x.bars_ago <= 4);
+  const cnt = $('#sigCount');
+  cnt.textContent = recent.length || '';
+  cnt.classList.toggle('hot', recent.some(x => x.bars_ago <= 1));
+  $$('#strSeg button').forEach(b => b.classList.toggle('on', +b.dataset.min === S.sigf.min));
+  $('#onlyConf').checked = S.sigf.conf;
+  $$('#kindFilter input').forEach(i => i.checked = S.sigf.kinds[i.dataset.kind] !== false);
+  if (!list.length) { $('#sigList').innerHTML = '<p class="muted">Sin señales con estos filtros en este timeframe.</p>'; return; }
+  $('#sigList').innerHTML = `<p class="muted" style="margin:0 0 6px">${list.length} señales en ${S.tf.toUpperCase()} · clic para verla en el gráfico</p>` +
+    list.slice(0, 80).map(x => {
+      const ic = x.dir === 'alcista' ? '<span class="up">▲</span>' : x.dir === 'bajista' ? '<span class="down">▼</span>' : '<span class="muted">•</span>';
+      const ago = x.bars_ago === 0 ? 'vela actual' : x.bars_ago === 1 ? 'vela anterior' : `hace ${x.bars_ago} velas`;
+      return `<div class="sig ${x.bars_ago <= 1 ? 'new' : ''}" data-t="${x.time}">
+        <div class="ic">${ic}</div>
+        <div><span class="nm">${esc(x.name)}</span>${statusPill(x.status)}</div>
+        <div class="meta"><span class="dots" title="Fuerza ${x.strength}/3">${stars(x.strength)}</span><br>${esc(fFull.format(x.time * 1000))} · ${ago}</div>
+        <div class="ds">${esc(KIND_LABEL[x.kind] || '')} · ${esc(x.desc)}</div></div>`;
+    }).join('');
+  $$('#sigList .sig').forEach(el => el.onclick = () => goTo(+el.dataset.t));
+}
+
+function goTo(time) {
+  const i = S.chartData?.candles.findIndex(c => c.time === time);
+  if (i == null || i < 0) return;
+  chart.timeScale().setVisibleLogicalRange({ from: i - 60, to: i + 25 });
+}
+
+function saveSigf() { store.set('sigf', S.sigf); renderSignals(); drawMarkers(); }
+$$('#strSeg button').forEach(b => b.onclick = () => { S.sigf.min = +b.dataset.min; saveSigf(); });
+$('#onlyConf').onchange = e => { S.sigf.conf = e.target.checked; saveSigf(); };
+$$('#kindFilter input').forEach(i => i.onchange = () => { S.sigf.kinds[i.dataset.kind] = i.checked; saveSigf(); });
+
+/* alertas: señales nuevas (vela actual o anterior, fuerza >= 2) */
+$('#alertsOn').checked = store.get('alerts', false);
+$('#alertsOn').onchange = async e => {
+  store.set('alerts', e.target.checked);
+  if (e.target.checked && 'Notification' in window && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch {}
+  }
+};
+function checkAlerts(sym, tf) {
+  const ctx = sym + '|' + tf;
+  const fresh = (S.signals || []).filter(x => x.bars_ago <= 1 && x.strength >= 2);
+  const first = !S.seenInit.has(ctx);
+  S.seenInit.add(ctx);
+  for (const x of fresh) {
+    const key = `${ctx}|${x.time}|${x.name}`;
+    if (S.seen.has(key)) continue;
+    S.seen.add(key);
+    if (first || !$('#alertsOn').checked) continue;
+    toast(x, sym, tf);
+  }
+}
+function toast(x, sym, tf) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (x.dir === 'alcista' ? 'up' : x.dir === 'bajista' ? 'down' : '');
+  el.innerHTML = `<b>${esc(sym)} · ${esc(tf.toUpperCase())}: ${esc(x.name)}</b><small>Fuerza ${x.strength}/3 · ${esc(x.desc)}</small>`;
+  el.onclick = () => { el.remove(); $('#tabs button[data-tab="senales"]').click(); goTo(x.time); };
+  $('#toasts').prepend(el);
+  setTimeout(() => el.remove(), 30000);
+  try {
+    if ('Notification' in window && Notification.permission === 'granted')
+      new Notification(`${sym} ${tf.toUpperCase()}: ${x.name}`, { body: `Fuerza ${x.strength}/3 · ${x.desc}` });
+  } catch {}
 }
 
 /* ---------- overview / side panel ---------- */

@@ -19,7 +19,7 @@ if _env.exists():
 
 from .config import ROOT, WATCHLIST_FILE, DEFAULT_WATCHLIST, TIMEFRAMES, DEMO  # noqa: E402
 from .data import candles, to_records, asset_type  # noqa: E402
-from . import indicators as ind, levels as lv, fundamentals as fd, analysis as an  # noqa: E402
+from . import indicators as ind, levels as lv, fundamentals as fd, analysis as an, patterns as pt  # noqa: E402
 
 app = FastAPI(title="Market Desk")
 
@@ -118,7 +118,8 @@ def chart(symbol: str, tf: str = "1h"):
     def _run():
         df = candles(symbol, tf)
         return {"candles": to_records(df.tail(1500)),
-                "series": ind.series_payload(df.tail(1500), tf in ("15m", "1h", "4h"))}
+                "series": ind.series_payload(df.tail(1500), tf in ("15m", "1h", "4h")),
+                "signals": pt.detect(df, tf)}
     return ok(guard(_run))
 
 

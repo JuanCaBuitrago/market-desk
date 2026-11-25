@@ -18,6 +18,7 @@
       <button data-layout="side" title="Solo análisis">☰</button>
     </div>
     <label class="live"><input type="checkbox" id="autoRefresh" checked><span>Tiempo real</span></label>
+    <label class="live" title="Avisa cuando aparece una señal nueva de fuerza 2 o más"><input type="checkbox" id="alertsOn"><span>Alertas</span></label>
     <span id="clock" class="clock"></span>
   </div>
 </header>
@@ -45,6 +46,7 @@
       </div>
     </div>
     <div class="overlays" id="overlays">
+      <label><input type="checkbox" data-ov="signals" checked><i class="sw c-sig"></i>Patrones</label>
       <label><input type="checkbox" data-ov="daily" checked><i class="sw c-daily"></i>Día anterior</label>
       <label><input type="checkbox" data-ov="sessions" checked><i class="sw c-asia"></i>Sesiones</label>
       <label><input type="checkbox" data-ov="weekly"><i class="sw c-week"></i>Semana anterior</label>
@@ -65,6 +67,7 @@
     <div id="biasCard" class="bias"></div>
     <div class="tabs" id="tabs">
       <button data-tab="resumen" class="on">Resumen</button>
+      <button data-tab="senales">Señales <span id="sigCount" class="count"></span></button>
       <button data-tab="niveles">Niveles</button>
       <button data-tab="tecnico">Técnico</button>
       <button data-tab="fundamental">Fundamental</button>
@@ -73,6 +76,19 @@
     </div>
     <div class="tab-body">
       <div id="tab-resumen" class="tab on"></div>
+      <div id="tab-senales" class="tab">
+        <div class="sig-filters">
+          <div class="seg" id="strSeg"><button data-min="1">Todas</button><button data-min="2">Fuerza ≥2</button><button data-min="3">Fuerza 3</button></div>
+          <label><input type="checkbox" id="onlyConf"> Solo confirmadas</label>
+          <div class="kinds" id="kindFilter">
+            <label><input type="checkbox" data-kind="vela" checked>Velas</label>
+            <label><input type="checkbox" data-kind="estructura" checked>Rupturas y trampas</label>
+            <label><input type="checkbox" data-kind="momentum" checked>Momentum</label>
+            <label><input type="checkbox" data-kind="divergencia" checked>Divergencias</label>
+          </div>
+        </div>
+        <div id="sigList"></div>
+      </div>
       <div id="tab-niveles" class="tab"></div>
       <div id="tab-tecnico" class="tab"></div>
       <div id="tab-fundamental" class="tab"></div>
@@ -97,6 +113,7 @@
   </aside>
 </main>
 
+<div id="toasts" class="toasts"></div>
 <script src="/static/lib/lightweight-charts.standalone.production.js"></script>
 <script src="/static/lib/marked.umd.js"></script>
 <script src="/static/app.js"></script>

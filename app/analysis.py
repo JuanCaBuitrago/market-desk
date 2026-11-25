@@ -5,6 +5,7 @@ import os
 from .config import ANTHROPIC_MODEL
 from .data import candles, asset_type
 from . import indicators as ind
+from . import patterns as pt
 
 
 def technical(symbol):
@@ -22,9 +23,18 @@ def technical(symbol):
     m, sg, h = ind.macd(c)
     res_d, sup_d = ind.support_resistance(d1, price)
     res_h, sup_h = ind.support_resistance(h1, price)
+    recent = []
+    for tf, bars in (("1d", 2), ("4h", 3), ("1h", 4)):
+        try:
+            for sg_ in pt.detect(candles(symbol, tf), tf, lookback=60):
+                if sg_["bars_ago"] < bars and sg_["strength"] >= 2:
+                    recent.append({**sg_, "tf": tf})
+        except Exception:
+            pass
     return {
         "price": price,
         "mtf": mtf,
+        "signals": recent,
         "daily": {
             "ema20": float(ind.ema(c, 20).iloc[-1]), "ema50": float(ind.ema(c, 50).iloc[-1]),
             "ema200": float(ind.ema(c, 200).iloc[-1]) if len(c) >= 200 else None,
@@ -66,6 +76,10 @@ def reading(levels, tech, fund):
         out.append(f"RSI diario {d['rsi']}: sobreventa.")
     else:
         out.append(f"RSI diario {d['rsi']} (neutral). MACD con cruce {d['macd_cross']}.")
+    for sg_ in tech.get("signals", [])[:6]:
+        icon = "▲" if sg_["dir"] == "alcista" else "▼" if sg_["dir"] == "bajista" else "•"
+        st = f", {sg_['status']}" if sg_["status"] not in ("—", None) else ""
+        out.append(f"{icon} Señal {sg_['tf'].upper()}: {sg_['name']} (fuerza {sg_['strength']}/3{st}).")
     out.append(f"Volatilidad (ATR diario): {_fmt(d['atr'])} ≈ {d['atr_pct']}% del precio.")
 
     if levels["type"] == "crypto" and fund:
@@ -107,7 +121,7 @@ posiciones abiertas a medio plazo y quieren empezar a operar intradía. Recibes 
 - No inventes precios ni niveles: usa solo los números del JSON.
 - No des órdenes de compra/venta ni tamaños de posición; plantea escenarios condicionales por niveles
   ("si acepta por encima de X... / si pierde Y...") e indica qué invalidaría cada uno.
-- Estructura en Markdown: ## Contexto del día · ## Estructura técnica (multi-timeframe) ·
+- Estructura en Markdown: ## Contexto del día · ## Estructura técnica (multi-timeframe) · ## Señales y patrones de velas (valora si están confirmadas y sobre qué nivel) ·
   ## Liquidez y niveles clave · ## Fundamentales / sentimiento · ## Escenarios intradía · ## Para la posición abierta (si hay datos de posición)
   · ## Riesgos y eventos.
 - Conciso: máximo ~350 palabras. Termina con una línea recordando que es información, no asesoramiento."""
