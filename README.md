@@ -3,6 +3,9 @@
 Dashboard de cripto y acciones: niveles del día anterior (PDH/PDL/cierre), sesiones Asia/Londres (cripto) o premarket (acciones), sesgo del día, análisis técnico multi-timeframe, derivados y sentimiento, fundamentales, posición abierta y análisis con IA.
 
 ## En local
+**Windows:** doble clic en `iniciar.bat` (necesita Python instalado). Se abre solo en el navegador.
+
+Manual:
 ```bash
 pip install -r requirements.txt
 cp .env.example .env        # rellena ANTHROPIC_API_KEY si quieres la pestaña IA
