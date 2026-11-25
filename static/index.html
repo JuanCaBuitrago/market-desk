@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Desk</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot"></span>Market Desk <span id="demoBadge" class="badge hidden">DEMO</span></div>
+  <div id="macro" class="macro"></div>
+  <div class="top-actions">
+    <div class="seg" id="layoutSeg" title="Layout">
+      <button data-layout="split-h" title="Gráfico | Análisis">▥</button>
+      <button data-layout="split-v" title="Gráfico arriba / Análisis abajo">▤</button>
+      <button data-layout="chart" title="Solo gráfico">▢</button>
+      <button data-layout="side" title="Solo análisis">☰</button>
+    </div>
+    <label class="live"><input type="checkbox" id="autoRefresh" checked><span>Tiempo real</span></label>
+    <span id="clock" class="clock"></span>
+  </div>
+</header>
+
+<nav class="watch">
+  <div class="group"><span class="glabel">Cripto</span><div id="wl-crypto" class="chips"></div></div>
+  <div class="group"><span class="glabel">Acciones</span><div id="wl-stock" class="chips"></div></div>
+  <form id="addForm" class="add">
+    <input id="addInput" placeholder="Añadir: BTC/USDT, AAPL, SAN.MC…" autocomplete="off">
+    <button type="submit">+</button>
+  </form>
+</nav>
+
+<main id="split" class="split split-h">
+  <section id="chartPane" class="pane chart-pane">
+    <div class="chart-head">
+      <div class="sym">
+        <h1 id="symName">—</h1>
+        <span id="symPrice" class="price">—</span>
+        <span id="symChg" class="chg">—</span>
+      </div>
+      <div class="seg" id="tfSeg">
+        <button data-tf="15m">15m</button><button data-tf="1h">1H</button><button data-tf="4h">4H</button>
+        <button data-tf="1d">1D</button><button data-tf="1w">1W</button>
+      </div>
+    </div>
+    <div class="overlays" id="overlays">
+      <label><input type="checkbox" data-ov="daily" checked><i class="sw c-daily"></i>Día anterior</label>
+      <label><input type="checkbox" data-ov="sessions" checked><i class="sw c-asia"></i>Sesiones</label>
+      <label><input type="checkbox" data-ov="weekly"><i class="sw c-week"></i>Semana anterior</label>
+      <label><input type="checkbox" data-ov="vp"><i class="sw c-vp"></i>POC / VA</label>
+      <label><input type="checkbox" data-ov="sr"><i class="sw c-sr"></i>S/R</label>
+      <label><input type="checkbox" data-ov="ema" checked><i class="sw c-ema"></i>EMA 20/50/200</label>
+      <label><input type="checkbox" data-ov="vwap" checked><i class="sw c-vwap"></i>VWAP</label>
+      <label><input type="checkbox" data-ov="macd"><i class="sw c-macd"></i>MACD</label>
+      <label><input type="checkbox" data-ov="pos" checked><i class="sw c-pos"></i>Posición</label>
+    </div>
+    <div id="chart" class="chart"></div>
+    <div id="chartMsg" class="chart-msg hidden"></div>
+  </section>
+
+  <div id="gutter" class="gutter"></div>
+
+  <aside id="sidePane" class="pane side-pane">
+    <div id="biasCard" class="bias"></div>
+    <div class="tabs" id="tabs">
+      <button data-tab="resumen" class="on">Resumen</button>
+      <button data-tab="niveles">Niveles</button>
+      <button data-tab="tecnico">Técnico</button>
+      <button data-tab="fundamental">Fundamental</button>
+      <button data-tab="ia">IA</button>
+      <button data-tab="posicion">Posición</button>
+    </div>
+    <div class="tab-body">
+      <div id="tab-resumen" class="tab on"></div>
+      <div id="tab-niveles" class="tab"></div>
+      <div id="tab-tecnico" class="tab"></div>
+      <div id="tab-fundamental" class="tab"></div>
+      <div id="tab-ia" class="tab">
+        <p class="muted">Claude redacta el análisis a partir de los datos calculados (niveles, indicadores, derivados, fundamentales, macro y tu posición si la has guardado).</p>
+        <button id="aiBtn" class="primary">Generar análisis con IA</button>
+        <div id="aiOut" class="md"></div>
+      </div>
+      <div id="tab-posicion" class="tab">
+        <form id="posForm" class="pos-form">
+          <div class="seg" id="sideSeg"><button type="button" data-side="long" class="on">Largo</button><button type="button" data-side="short">Corto</button></div>
+          <label>Entrada<input name="entry" type="number" step="any" required></label>
+          <label>Stop<input name="stop" type="number" step="any"></label>
+          <label>Objetivo<input name="target" type="number" step="any"></label>
+          <label>Cantidad<input name="qty" type="number" step="any"></label>
+          <div class="row"><button class="primary" type="submit">Guardar</button><button type="button" id="posClear">Borrar</button></div>
+        </form>
+        <div id="posStats"></div>
+      </div>
+    </div>
+    <footer class="disclaimer">Información y niveles calculados automáticamente. No es asesoramiento financiero.</footer>
+  </aside>
+</main>
+
+<script src="/static/lib/lightweight-charts.standalone.production.js"></script>
+<script src="/static/lib/marked.umd.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

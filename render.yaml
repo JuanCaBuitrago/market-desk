@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: market-desk
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    envVars:
+      - key: APP_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: EXCHANGE
+        value: binance
